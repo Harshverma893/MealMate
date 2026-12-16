@@ -272,6 +272,19 @@ export default function App() {
     } },
   ]);
 
+  const deleteLog = (log: Log) => Alert.alert(
+    'Delete cooking record?',
+    `Remove ${log.dish_name} from ${prettyDate(log.cooked_at)}? This deletes only this history entry. The dish will remain in My Dishes.`,
+    [
+      { text: 'Keep', style: 'cancel' },
+      { text: 'Delete record', style: 'destructive', onPress: async () => {
+        if (!db) return;
+        await db.runAsync('DELETE FROM cooking_logs WHERE id = ?', log.id);
+        await refresh(db);
+      } },
+    ]
+  );
+
   const openManual = (dish: Dish) => { setSelectedDish(dish); setManualMinutes(String(Math.round(stats.get(dish.id)?.average ?? dish.estimated_minutes))); setModal('manual'); };
   const greeting = new Date().getHours() < 17 ? 'Plan tonight’s dinner' : 'What shall we cook tonight?';
   const displayAvailable = finishBy.trim() ? availableMinutes : availableMinutes;
@@ -303,7 +316,7 @@ export default function App() {
                 <View style={styles.rowBetween}><Text style={styles.cardLabel}>COOKING IN PROGRESS</Text><View style={styles.liveDot}/></View>
                 <Text style={styles.activeDish}>{activeDish.name}</Text>
                 <Text style={styles.timer}>{`${String(Math.floor(elapsed / 3600)).padStart(2, '0')}:${String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`}</Text>
-                <View style={styles.rowGap}><Pressable style={styles.primaryButton} onPress={finishCooking}><Text style={styles.primaryButtonText}>Finish & save time</Text></Pressable><Pressable style={styles.lightButton} onPress={cancelSession}><Text style={styles.lightButtonText}>Cancel</Text></Pressable></View>
+                <View style={styles.rowGap}><Pressable style={styles.stopSaveButton} onPress={finishCooking}><Text style={styles.stopSaveButtonText}>Stop & Save Cooking Time</Text></Pressable><Pressable style={styles.lightButton} onPress={cancelSession}><Text style={styles.lightButtonText}>Cancel</Text></Pressable></View>
               </View>
             )}
             <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>Suggestions for tonight</Text><Text style={styles.countText}>{suggestions.length} options</Text></View>
@@ -320,10 +333,10 @@ export default function App() {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <Text style={styles.eyebrow}>YOUR DINNER DIARY</Text><Text style={styles.title}>Weekly history</Text><Text style={styles.muted}>See what you cooked this week. Nothing is blocked from future suggestions.</Text>
             <View style={styles.weekCard}>
-              {Array.from({ length: 7 }, (_, i) => { const day = new Date(startOfWeek()); day.setDate(day.getDate() + i); const key = dateKey(day); const dayLogs = weekLogs.filter(l => dateKey(l.cooked_at) === key); const isToday = key === dateKey(new Date()); return <View key={key} style={styles.weekDay}><View style={styles.weekDayHead}><Text style={styles.weekDayName}>{day.toLocaleDateString('en-IN', { weekday: 'short' })}</Text><Text style={[styles.weekDayDate, isToday && styles.todayDate]}>{day.getDate()}</Text></View><View style={styles.weekMeals}>{dayLogs.length ? dayLogs.map(log => <View key={log.id} style={styles.weekMeal}><Text style={styles.weekMealName}>{log.dish_name}</Text><Text style={styles.weekMealTime}>{formatMinutes(log.duration_minutes)}</Text></View>) : <Text style={styles.noMeal}>—</Text>}</View></View>; })}
+              {Array.from({ length: 7 }, (_, i) => { const day = new Date(startOfWeek()); day.setDate(day.getDate() + i); const key = dateKey(day); const dayLogs = weekLogs.filter(l => dateKey(l.cooked_at) === key); const isToday = key === dateKey(new Date()); return <View key={key} style={styles.weekDay}><View style={styles.weekDayHead}><Text style={styles.weekDayName}>{day.toLocaleDateString('en-IN', { weekday: 'short' })}</Text><Text style={[styles.weekDayDate, isToday && styles.todayDate]}>{day.getDate()}</Text></View><View style={styles.weekMeals}>{dayLogs.length ? dayLogs.map(log => <View key={log.id} style={styles.weekMeal}><View style={styles.weekMealInfo}><Text style={styles.weekMealName}>{log.dish_name}</Text><Text style={styles.weekMealTime}>{formatMinutes(log.duration_minutes)}</Text></View><Pressable onPress={() => deleteLog(log)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${log.dish_name} cooking record`}><Text style={styles.weekMealDelete}>Delete</Text></Pressable></View>) : <Text style={styles.noMeal}>—</Text>}</View></View>; })}
             </View>
             <Text style={styles.sectionTitle}>Recent cooking</Text>
-            {logs.length === 0 ? <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Your cooking history will appear here</Text><Text style={styles.muted}>Start a timer or mark a dish as cooked to record your first dinner.</Text></View> : logs.slice(0, 30).map(log => <View key={log.id} style={styles.historyRow}><View style={styles.historyIcon}><Text>🍽️</Text></View><View style={{ flex: 1 }}><Text style={styles.dishName}>{log.dish_name}</Text><Text style={styles.dishCategory}>{prettyDate(log.cooked_at)}</Text></View><Text style={styles.historyDuration}>{formatMinutes(log.duration_minutes)}</Text></View>)}
+            {logs.length === 0 ? <View style={styles.emptyCard}><Text style={styles.emptyTitle}>Your cooking history will appear here</Text><Text style={styles.muted}>Start a timer or mark a dish as cooked to record your first dinner.</Text></View> : logs.slice(0, 30).map(log => <View key={log.id} style={styles.historyRow}><View style={styles.historyIcon}><Text>🍽️</Text></View><View style={{ flex: 1 }}><Text style={styles.dishName}>{log.dish_name}</Text><Text style={styles.dishCategory}>{prettyDate(log.cooked_at)}</Text></View><Text style={styles.historyDuration}>{formatMinutes(log.duration_minutes)}</Text><Pressable onPress={() => deleteLog(log)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${log.dish_name} cooking record`}><Text style={styles.deleteText}>Delete</Text></Pressable></View>)}
           </ScrollView>
         )}
         {tab === 'Dishes' && (
@@ -403,7 +416,8 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 13, flexWrap: 'wrap', gap: 6 }, metaText: { color: '#58665D', fontSize: 11, fontWeight: '600' },
   lastTimeText: { color: COLORS.muted, fontSize: 11, marginTop: 7 },
   dishActions: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  primaryButton: { backgroundColor: '#FFFFFF', paddingVertical: 11, paddingHorizontal: 15, borderRadius: 11, alignItems: 'center' },
+  stopSaveButton: { backgroundColor: '#FFFFFF', paddingVertical: 11, paddingHorizontal: 12, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flex: 1 },
+  stopSaveButtonText: { color: COLORS.green, fontSize: 12, fontWeight: '800', textAlign: 'center' },
   primaryButtonSmall: { backgroundColor: COLORS.green, paddingVertical: 10, paddingHorizontal: 13, borderRadius: 10, alignItems: 'center', flex: 1 },
   primaryButtonWide: { backgroundColor: COLORS.green, paddingVertical: 14, borderRadius: 12, alignItems: 'center', marginTop: 20 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
@@ -413,7 +427,7 @@ const styles = StyleSheet.create({
   emptyCard: { backgroundColor: COLORS.card, padding: 19, borderRadius: 16, borderWidth: 1, borderColor: COLORS.line, marginTop: 8 }, emptyTitle: { color: COLORS.ink, fontWeight: '800', fontSize: 14, marginBottom: 6 },
   activeCard: { backgroundColor: '#243D30', borderRadius: 18, padding: 17, marginBottom: 18 }, rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, rowGap: { flexDirection: 'row', gap: 9, marginTop: 13, alignItems: 'center' },
   liveDot: { width: 7, height: 7, borderRadius: 5, backgroundColor: '#7BE0A3' }, activeDish: { color: '#FFFFFF', fontSize: 19, fontWeight: '800', marginTop: 9 }, timer: { color: '#CBE4D1', fontSize: 31, fontWeight: '700', fontVariant: ['tabular-nums'], marginTop: 5 }, lightButton: { borderWidth: 1, borderColor: '#789080', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 10 }, lightButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
-  weekCard: { backgroundColor: COLORS.card, borderRadius: 17, padding: 12, borderWidth: 1, borderColor: COLORS.line, marginTop: 18, marginBottom: 18 }, weekDay: { paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.line }, weekDayHead: { flexDirection: 'row', alignItems: 'center', gap: 10 }, weekDayName: { width: 38, color: COLORS.muted, fontWeight: '700', fontSize: 12 }, weekDayDate: { color: COLORS.ink, fontWeight: '800', fontSize: 12 }, todayDate: { color: COLORS.orange }, weekMeals: { marginLeft: 48, marginTop: 5, gap: 5 }, weekMeal: { flexDirection: 'row', justifyContent: 'space-between', backgroundColor: '#F2F6F1', padding: 8, borderRadius: 8 }, weekMealName: { color: COLORS.ink, fontSize: 12, fontWeight: '700' }, weekMealTime: { color: COLORS.muted, fontSize: 11 }, noMeal: { color: '#B6BEB7', fontSize: 12 },
+  weekCard: { backgroundColor: COLORS.card, borderRadius: 17, padding: 12, borderWidth: 1, borderColor: COLORS.line, marginTop: 18, marginBottom: 18 }, weekDay: { paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: COLORS.line }, weekDayHead: { flexDirection: 'row', alignItems: 'center', gap: 10 }, weekDayName: { width: 38, color: COLORS.muted, fontWeight: '700', fontSize: 12 }, weekDayDate: { color: COLORS.ink, fontWeight: '800', fontSize: 12 }, todayDate: { color: COLORS.orange }, weekMeals: { marginLeft: 48, marginTop: 5, gap: 5 }, weekMeal: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F2F6F1', padding: 8, borderRadius: 8, gap: 8 }, weekMealInfo: { flex: 1 }, weekMealName: { color: COLORS.ink, fontSize: 12, fontWeight: '700' }, weekMealTime: { color: COLORS.muted, fontSize: 11 }, weekMealDelete: { color: '#B85C4A', fontSize: 10, fontWeight: '800', paddingHorizontal: 3, paddingVertical: 4 }, noMeal: { color: '#B6BEB7', fontSize: 12 },
   historyRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.card, padding: 13, borderRadius: 13, marginBottom: 8, borderWidth: 1, borderColor: COLORS.line, gap: 11 }, historyIcon: { width: 36, height: 36, borderRadius: 12, backgroundColor: COLORS.greenLight, alignItems: 'center', justifyContent: 'center' }, historyDuration: { color: COLORS.green, fontWeight: '800', fontSize: 12 },
   addButton: { backgroundColor: COLORS.green, borderRadius: 11, paddingHorizontal: 14, paddingVertical: 10, marginTop: 12 }, addButtonText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 }, searchInput: { backgroundColor: COLORS.card, borderRadius: 12, borderWidth: 1, borderColor: COLORS.line, paddingHorizontal: 14, paddingVertical: 12, marginTop: 17, marginBottom: 13, color: COLORS.ink },
   deleteText: { color: '#B85C4A', fontSize: 11, fontWeight: '700' }, estimateRow: { flexDirection: 'row', alignItems: 'center', gap: 11, marginTop: 12 }, stepper: { width: 28, height: 28, borderRadius: 9, backgroundColor: COLORS.greenLight, alignItems: 'center', justifyContent: 'center' }, stepperText: { color: COLORS.green, fontSize: 17, fontWeight: '800' }, estimateValue: { color: COLORS.ink, fontWeight: '800', minWidth: 22, textAlign: 'center' },
