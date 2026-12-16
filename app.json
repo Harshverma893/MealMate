@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "MealMate",
+    "slug": "mealmate",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#F7F8F4"
+    },
+    "android": {
+      "package": "com.harshverma.mealmate",
+      "adaptiveIcon": {
+        "backgroundColor": "#E9F1E8"
+      }
+    },
+    "plugins": [
+      "expo-sqlite"
+    ]
+  }
+}
